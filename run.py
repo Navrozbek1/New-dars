@@ -1,95 +1,50 @@
-# run.py
-import asyncio
-from aiogram import Bot, Dispatcher, F
-from aiogram.types import Message, CallbackQuery
-from aiogram.filters import CommandStart
-from config import TOKEN
-from tugmalar import menyu, ijtimoiy_tarmoqlar
+import telebot
+from config import TOKEN, CHANNELS
+from tugmalar import obuna_tugmalar
 
-# Bot va Dispatcher
-bot = Bot(token=TOKEN)
-dp = Dispatcher()
+bot = telebot.TeleBot(TOKEN)
+
+# 👀 Qaysi kanallarga hali obuna emas — shuni aniqlaydi
+def get_unsubscribed_channels(user_id):
+    not_joined = []
+    for channel in CHANNELS:
+        try:
+            member = bot.get_chat_member(channel, user_id)
+            if member.status not in ['member', 'administrator', 'creator']:
+                not_joined.append(channel)
+        except Exception as e:
+            print(f"Xatolik: {e}")
+            not_joined.append(channel)
+    return not_joined
 
 # /start komandasi
-@dp.message(CommandStart())
-async def start_handler(message: Message):
-    await message.answer(
-        "👋 Salom!\nQuyidagilardan birini tanlang:",
-        reply_markup=menyu
-    )
+@bot.message_handler(commands=['start'])
+def start_message(message):
+    user_id = message.from_user.id
+    not_joined = get_unsubscribed_channels(user_id)
 
-# Ijtimoiy tarmoqlar tugmasi bosilganda
-@dp.callback_query(F.data == "social")
-async def social_handler(callback: CallbackQuery):
-    await callback.message.edit_text(
-        "Bizning ijtimoiy tarmoqlarimiz 👇",
-        reply_markup=ijtimoiy_tarmoqlar
-    )
+    if not not_joined:
+        bot.send_message(message.chat.id, "👋 Salom! Botdan bemalol foydalanishingiz mumkin.")
+    else:
+        bot.send_message(message.chat.id, "Iltimos, quyidagi kanallarga obuna bo‘ling 👇", reply_markup=obuna_tugmalar(not_joined))
 
-# Orqaga tugmasi bosilganda
-@dp.callback_query(F.data == "back_to_menu")
-async def back_to_menu(callback: CallbackQuery):
-    await callback.message.edit_text(
-        "👋 Salom!\nQuyidagilardan birini tanlang:",
-        reply_markup=menyu
-    )
+# ✅ "Obunani tekshirish" bosilganda
+@bot.callback_query_handler(func=lambda call: call.data == "check_subs")
+def callback_check(call):
+    user_id = call.from_user.id
+    not_joined = get_unsubscribed_channels(user_id)
 
-# Botni ishga tushirish
-async def main():
-    await dp.start_polling(bot)
+    if not not_joined:
+        bot.answer_callback_query(call.id, "✅ Obuna tasdiqlandi!")
+        bot.send_message(call.message.chat.id, "👋 Salom! Botdan bemalol foydalanishingiz mumkin.")
+    else:
+        bot.answer_callback_query(call.id, "❌ Obuna topilmadi.")
+        bot.send_message(call.message.chat.id, "Iltimos, quyidagi kanallarga obuna bo‘ling 👇", reply_markup=obuna_tugmalar(not_joined))
 
-if __name__ == "__main__":
-    asyncio.run(main())
+# 🔁 Botni ishga tushirish
+bot.polling()
 
 
-# import asyncio
-# from aiogram import Bot, Dispatcher
-# from aiogram.types import Message
-# from aiogram.filters import CommandStart
-#
-# from tugmalar import *        # Tugmalarni olib kelyapmiz
-# from config import TOKEN      # Tokenni config fayldan olayapmiz
-#
-# # Bot va Dispatcher yaratamiz
-# bot = Bot(token=TOKEN)
-# dp = Dispatcher()
-#
-# # /start komandasi
-# @dp.message(CommandStart())
-# async def start_handler(message: Message):
-#     await message.answer(
-#         "👋 Salom, hurmatli foydalanuvchi!\n\nQuyidagi tugmalar orqali bizning ijtimoiy tarmoqlarimizga o'tishingiz mumkin.",
-#         reply_markup=menyu
-#     )
-#
-# # Botni ishga tushuruvchi asosiy funksiya
-# async def main():
-#     await dp.start_polling(bot)
-#
-# if __name__ == "__main__":
-#     asyncio.run(main())
 
 
-# import asyncio
-# from aiogram import Bot, Dispatcher
-# from aiogram.types import Message
-# from aiogram.filters import CommandStart
-# from tugmalar import *
-# from config import TOKEN
-#
-# # Bot va Dispatcher yaratamiz
-# bot = Bot(token=TOKEN)
-# dp = Dispatcher()
-#
-# # /start komandasi uchun funksiya
-# @dp.message(CommandStart())
-# async def start_handler(message: Message):
-#     await message.answer("Salom! Men oddiy Telegram botman 😊\nFoydali menyu !",reply_markup=menyu)
-#
-# # Botni ishga tushuradigan funksiya
-# async def main():
-#     await dp.start_polling(bot)
-#
-# # Dastur boshlanishi
-# if __name__ == "__main__":
-#     asyncio.run(main())
+""" Bot tasnifi Bu bot 80% IA yordamida yaratilgan ! """
